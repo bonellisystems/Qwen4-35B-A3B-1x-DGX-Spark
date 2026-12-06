@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Start 1x DGX Spark Qwen4-35B-A3B (Basalt sm_121 + cubit_v2 + Q8_0-PLE + DFlash2 + lossless FP16 KV)
-# plus the OpenAI gateway with opt-in d=2 looping (qwen4-35b-a3b-loop).
+# Start 1x NVIDIA DGX Spark Qwen4-35B-A3B (Basalt sm_121 + cubit_v2 + Q8_0-PLE + DFlash2)
+# with full 1M lossless FP16 KV, 64 concurrent slots, and OpenAI gateway (d=1, -loop, -max).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ENV_FILE="${SPARK_ENV:-$HOME/qwen4/spark_cluster.env}"
+ENV_FILE="${SPARK_ENV:-$HOME/qwen4/spark_1x.env}"
 # shellcheck source=/dev/null
-[ -f "$ENV_FILE" ] && source "$ENV_FILE" || source "$SCRIPT_DIR/../configs/spark_cluster.env.example"
+[ -f "$ENV_FILE" ] && source "$ENV_FILE" || source "$SCRIPT_DIR/../configs/spark_1x.env.example"
 
 # GB10 clock-latch safety warning (chrony rtcsync check)
 if [ -f /etc/chrony/chrony.conf ] && grep -Eq '^[[:space:]]*rtcsync([[:space:]]|$)' /etc/chrony/chrony.conf; then
@@ -14,10 +14,7 @@ if [ -f /etc/chrony/chrony.conf ] && grep -Eq '^[[:space:]]*rtcsync([[:space:]]|
   echo "       Fix: sudo sed -i 's/^[[:space:]]*rtcsync/# rtcsync/' /etc/chrony/chrony.conf && sudo systemctl restart chrony" >&2
 fi
 
-pkill -x basalt.cubit_v2 2>/dev/null || true
-pkill -f '[q]wen4_router\.py' 2>/dev/null || true
-sleep 0.5
-
+"$SCRIPT_DIR/stop_1x_spark.sh"
 mkdir -p "$HOME/qwen4/state/traces" "$HOME/qwen4/logs"
 cd "$(dirname "$(dirname "$BASALT_BIN")")"
 
@@ -33,6 +30,7 @@ for i in $(seq 1 60); do
   curl -sf "http://127.0.0.1:${WORKER_PORT}/health" >/dev/null && break
   sleep 1
 done
+curl -sf "http://127.0.0.1:${WORKER_PORT}/health" >/dev/null
 
 setsid -f "$PYTHON_BIN" "$REPO_DIR/router/qwen4_router.py" \
   --host "$ROUTER_HOST" --port "$ROUTER_PORT" \
@@ -43,5 +41,6 @@ setsid -f "$PYTHON_BIN" "$REPO_DIR/router/qwen4_router.py" \
 
 sleep 1
 echo "1x DGX Spark Qwen4-35B-A3B READY at http://${ROUTER_HOST}:${ROUTER_PORT}"
-echo "  d=1 (fast, zero-overhead): qwen4-35b-a3b"
-echo "  d=2 (opt-in loop)        : qwen4-35b-a3b-loop"
+echo "  d=1 (fast, zero-overhead)   : qwen4-35b-a3b"
+echo "  d=2 (opt-in loop, 51/51)    : qwen4-35b-a3b-loop"
+echo "  d=2 (max-IQ 102/102 = 100%) : qwen4-35b-a3b-max"

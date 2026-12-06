@@ -1,10 +1,10 @@
-# Qwen4-35B-A3B DGX Spark Nighttime Dreaming Configuration
+# Qwen4-35B-A3B 1x DGX Spark Nighttime Dreaming Configuration
 # Copy to ~/qwen4/dreaming.toml
 
 [general]
 # Default Tier 2: Episodic Memory + KV Pre-Warm + Router Calibration + DFlash2 & GB10 Clock Canary (0.0s downtime)
 tier = 2
-# Tier 3 is strictly opt-in (maintenance window + mandatory 51-check intelligence gate)
+# Tier 3 is strictly opt-in (maintenance window + mandatory 51/51 intelligence gate)
 tier3_opt_in = false
 schedule_time = "02:30"
 idle_min_seconds = 300
@@ -13,7 +13,8 @@ idle_min_seconds = 300
 router_url = "http://127.0.0.1:8080"
 model_alias = "qwen4-35b-a3b"
 loop_alias = "qwen4-35b-a3b-loop"
-num_sparks = 4
+max_alias = "qwen4-35b-a3b-max"
+num_sparks = 1
 
 [paths]
 state_dir = "~/qwen4/state"
@@ -33,4 +34,5 @@ run_canary = true
 min_canary_tok_s = 80.0
 
 [tier3]
-min_51check_score = 49
+gate_model_alias = "qwen4-35b-a3b-loop"
+min_51check_score = 51

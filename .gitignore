@@ -6,6 +6,6 @@ __pycache__/
 state/
 models/
 results/
-spark_cluster.env
+spark_*.env
 dreaming.toml
 nccl-graph-*.xml

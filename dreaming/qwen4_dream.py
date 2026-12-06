@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""qwen4-dream: Unified Nighttime Dreaming CLI for Qwen4-35B-A3B (1x / 4x DGX Spark).
+"""qwen4-dream: Unified Nighttime Dreaming CLI for Qwen4-35B-A3B (1x / 2x / 4x DGX Spark).
 
 Tiers:
   Tier 1: Sleep-time episodic memory consolidation + multi-Spark KV prefix pre-warming (zero downtime)

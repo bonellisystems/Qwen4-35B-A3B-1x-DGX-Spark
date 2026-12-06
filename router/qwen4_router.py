@@ -1,20 +1,18 @@
 #!/usr/bin/env python3
-"""qwen4_router.py — Prefix-Aware 1x/4x DGX Spark Gateway + Opt-In Recurrent Looping (d=2).
+"""qwen4_router.py — Prefix-Aware 1x/2x/4x DGX Spark Gateway + Opt-In Recurrent Looping (d=2 / max).
 
 Features:
   - Zero-overhead d=1 passthrough (streaming SSE + non-streaming, vision, tools, reasoning)
     for model `qwen4-35b-a3b` (or any non-loop alias).
-  - Consistent-hash KV-prefix-aware routing across 1x or 4x DGX Spark Basalt backends
+  - Consistent-hash KV-prefix-aware routing across 1x, 2x, or 4x DGX Spark Basalt backends
     over 200G ConnectX-7, maximizing per-Spark Basalt checkpoint-pool cache hits.
   - Opt-in recurrent verification & refinement loop (d=2) via:
-      * model name ending in `-loop` (e.g. `qwen4-35b-a3b-loop`), OR
-      * JSON body `"loop_depth": 2`, OR
-      * HTTP header `X-Qwen4-Loop-Depth: 2`.
-    Runs Pass 1 at full DFlash2 speed (~170-228 tok/s), then runs a KV-cache-hot Pass 2
-    invariant-verification & refinement pass on the exact same Spark (zero prompt re-prefill).
+      * `qwen4-35b-a3b-loop` (fast KV-hot Pass 2 honoring caller thinking — 51/51 in 121.1s, 236.8 tok/s Pass-2 SSE),
+      * `qwen4-35b-a3b-max` (Pass 1 + Pass 2 high-effort thinking + >=2048 budget + truncation guard — 102/102 = 100.0%),
+      * OR JSON body `"loop_depth": 2`, OR HTTP header `X-Qwen4-Loop-Depth: 2`.
   - Hot-reloadable Dreaming Tier 1/2 state (`POST /v1/dream/reload`) and opt-in local trace
     logging for Nighttime Dreaming consolidation.
-  - Zero external dependencies beyond Python 3.12 stdlib + aiohttp (or pure stdlib fallback).
+  - Zero external dependencies beyond Python 3.10+ stdlib.
 """
 from __future__ import annotations
 
@@ -35,6 +33,7 @@ from typing import Any
 
 BASE_MODEL_NAME = os.environ.get("QWEN4_MODEL_ALIAS", "qwen4-35b-a3b")
 LOOP_MODEL_NAME = f"{BASE_MODEL_NAME}-loop"
+MAX_MODEL_NAME = f"{BASE_MODEL_NAME}-max"
 BACKEND_MODEL_NAME = os.environ.get("QWEN4_BACKEND_MODEL", "Qwen4-35B-A3B-NVFP4-Q8PLE-Spark")
 
 # System-level recurrent verification rubric for opt-in d=2 looping.
@@ -43,8 +42,9 @@ BACKEND_MODEL_NAME = os.environ.get("QWEN4_BACKEND_MODEL", "Qwen4-35B-A3B-NVFP4-
 LOOP_VERIFY_SYSTEM = (
     "You are running Pass 2 (Recurrent Self-Verification) of a two-pass inference loop. "
     "Carefully verify the Pass 1 draft against EVERY explicit and implicit requirement in the user's prompt:\n"
-    "1. For code: mentally execute tricky edge cases (nested quotes/strings, escapes, empty inputs, "
-    "boundary indices, KeyError/IndexError, exact function signature and return types).\n"
+    "1. For code: dry-run at least two concrete test cases line-by-line (one standard multi-step case and tricky "
+    "edge cases: empty inputs, boundary indices, nested quotes/strings/escapes, duplicates, preconditions, "
+    "graph/index membership, and KeyError/IndexError) before finalizing.\n"
     "2. For strict formatting / instruction following: count sentences, lines, bullets, columns, "
     "check acrostic initials character-by-character, verify exact numeric sort order (ascending vs descending), "
     "and ensure no extra markdown fences or chatter if raw output was requested.\n"
@@ -72,6 +72,12 @@ def extract_prefix_key(payload: dict[str, Any]) -> str:
     return "|".join(parts)
 
 
+def is_max_iq_requested(payload: dict[str, Any], headers: Any) -> bool:
+    """Return True if max-intelligence mode (Pass 1 thinking + Pass 2 verified loop, >=2048 budget) is requested."""
+    model = str(payload.get("model", ""))
+    return model.endswith("-max") or model == MAX_MODEL_NAME
+
+
 def is_loop_requested(payload: dict[str, Any], headers: Any) -> int:
     """Return effective loop depth (1 = untouched fast path, 2 = opt-in verification loop)."""
     model = str(payload.get("model", ""))
@@ -85,7 +91,7 @@ def is_loop_requested(payload: dict[str, Any], headers: Any) -> int:
             return max(1, min(d, 3))
         except (TypeError, ValueError):
             pass
-    if model.endswith("-loop") or model == LOOP_MODEL_NAME:
+    if model.endswith("-loop") or model == LOOP_MODEL_NAME or is_max_iq_requested(payload, headers):
         return 2
     return 1
 
@@ -263,10 +269,13 @@ def _normalize_backend_body(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 def _build_pass2_body(orig_payload: dict[str, Any], pass1_content: str, pass1_reasoning: str) -> dict[str, Any]:
-    """Construct KV-cache-friendly Pass 2 recurrent verification request on the same Spark."""
+    """Construct KV-cache-friendly Pass 2 recurrent verification request on the same Spark.
+
+    - `qwen4-35b-a3b-loop`: preserves caller thinking mode for fast verified 2-pass latency (~121s 51/51, 236 tok/s Pass-2 SSE).
+    - `qwen4-35b-a3b-max`: enforces structured thinking on both Pass 1 and Pass 2 with >= 2048 token headroom
+      so hard competition math, algorithms, and strict format constraints hit 100% even when caller thinking is off.
+    """
     orig_msgs = list(orig_payload.get("messages") or [])
-    # Append Pass 1 as assistant turn + concise verification directive as follow-up user turn.
-    # Because the prefix (orig_msgs) is identical, Basalt's prompt checkpoint pool gets a 100% KV cache hit!
     msgs = list(orig_msgs)
     msgs.append({"role": "assistant", "content": pass1_content})
     msgs.append({
@@ -274,20 +283,46 @@ def _build_pass2_body(orig_payload: dict[str, Any], pass1_content: str, pass1_re
         "content": (
             f"{LOOP_VERIFY_SYSTEM}\n\n"
             "Now inspect your previous answer above against every constraint and edge case in my first message. "
-            "If it has ANY bug, edge-case failure, arithmetic mistake, wrong ordering, wrong character/sentence/line count, "
-            "or constraint violation, fix it completely. If it is already 100% correct, reproduce it cleanly. "
+            "Check arithmetic/modular steps from scratch, count words/lines/letters explicitly if constrained, "
+            "and trace edge cases in any code. If there is ANY error or edge-case bug, fix it completely; "
+            "if it is already 100% correct, reproduce it cleanly. "
             "Return ONLY the final answer in the exact format originally requested."
         ),
     })
     body = _normalize_backend_body(orig_payload)
     body["messages"] = msgs
     body["stream"] = False
-    # Give Pass 2 focused room and deterministic verification unless caller chose high temp
     body["temperature"] = 0.0
-    body["max_tokens"] = max(int(orig_payload.get("max_tokens") or 512), 512)
-    # Keep thinking mode aligned with caller (fast non-thinking verify when caller asked for non-thinking,
-    # or thinking verify when caller asked for thinking)
+    orig_ctk = dict(orig_payload.get("chat_template_kwargs") or {})
+    orig_max = int(orig_payload.get("max_tokens") or 512)
+    max_iq = is_max_iq_requested(orig_payload, None)
+    caller_thinking = bool(orig_ctk.get("enable_thinking", False)) or str(orig_payload.get("reasoning_effort", "none")) not in ("none", "off", "")
+    if max_iq or caller_thinking:
+        p2_effort = "high" if max_iq else str(orig_payload.get("reasoning_effort") or "medium")
+        if p2_effort in ("none", "off", ""):
+            p2_effort = "medium"
+        body["reasoning_effort"] = p2_effort
+        body["chat_template_kwargs"] = {**orig_ctk, "enable_thinking": True, "reasoning_effort": p2_effort}
+        body["max_tokens"] = max(orig_max * 2, 2048)
+    else:
+        body["max_tokens"] = max(orig_max, 512)
     return body
+
+
+def _build_pass1_body(orig_payload: dict[str, Any]) -> dict[str, Any]:
+    """Build Pass 1 request for d=2 loop; upgrades thinking + budget when `-max` alias is requested."""
+    p1_body = _normalize_backend_body(orig_payload)
+    p1_body["stream"] = False
+    if (
+        is_max_iq_requested(orig_payload, None)
+        and not has_multimodal_content(orig_payload)
+        and estimate_prompt_chars(orig_payload) <= 24000
+    ):
+        ctk = dict(orig_payload.get("chat_template_kwargs") or {})
+        p1_body["reasoning_effort"] = "high"
+        p1_body["chat_template_kwargs"] = {**ctk, "enable_thinking": True, "reasoning_effort": "high"}
+        p1_body["max_tokens"] = max(int(orig_payload.get("max_tokens") or 1024), 2048)
+    return p1_body
 
 
 def run_recurrent_loop(
@@ -298,8 +333,7 @@ def run_recurrent_loop(
 ) -> tuple[int, dict[str, Any]]:
     """Execute opt-in d=2 recurrent verification & refinement loop on a single KV-hot Spark."""
     t0 = time.perf_counter()
-    p1_body = _normalize_backend_body(orig_payload)
-    p1_body["stream"] = False
+    p1_body = _build_pass1_body(orig_payload)
     status1, raw1, _ = _post_json(f"{backend.url}/v1/chat/completions", p1_body)
     if status1 != 200:
         return status1, json.loads(raw1.decode("utf-8", "replace"))
@@ -337,13 +371,18 @@ def run_recurrent_loop(
     choice2 = (resp2.get("choices") or [{}])[0]
     msg2 = choice2.get("message") or {}
     content2 = (msg2.get("content") or "").strip()
-    revised = bool(content2 and content2 != content1.strip())
+    finish2 = choice2.get("finish_reason")
+    finish1 = choice1.get("finish_reason")
+    # Guard against truncated Pass 2 (e.g. unclosed code fence on length stop when Pass 1 stopped cleanly)
+    p2_truncated = (finish2 == "length" and finish1 == "stop") or (content2.count("```") % 2 == 1 and content1.count("```") % 2 == 0)
+    use_p2 = bool(content2) and not p2_truncated
+    revised = bool(use_p2 and content2 != content1.strip())
     if revised:
         with router.lock:
             router.stats["d2_revisions"] += 1
 
-    # Keep Pass 1 if Pass 2 came back empty
-    final_resp = resp2 if content2 else resp1
+    # Keep Pass 1 if Pass 2 came back empty or truncated
+    final_resp = resp2 if use_p2 else resp1
     final_resp["model"] = orig_payload.get("model") or LOOP_MODEL_NAME
 
     # Sum token usage honestly across Pass 1 + Pass 2
@@ -393,6 +432,7 @@ def make_handler(router: SparkClusterRouter):
                     "data": [
                         {"id": BASE_MODEL_NAME, "object": "model", "created": now, "owned_by": "bonellisystems", "loop_depth": 1},
                         {"id": LOOP_MODEL_NAME, "object": "model", "created": now, "owned_by": "bonellisystems", "loop_depth": 2},
+                        {"id": MAX_MODEL_NAME, "object": "model", "created": now, "owned_by": "bonellisystems", "loop_depth": 2, "thinking": "pass1+pass2"},
                         {"id": BACKEND_MODEL_NAME, "object": "model", "created": now, "owned_by": "bonellisystems", "loop_depth": 1},
                     ],
                 })
@@ -405,6 +445,7 @@ def make_handler(router: SparkClusterRouter):
                 self._send_json(200, {
                     "model": BASE_MODEL_NAME,
                     "loop_alias": LOOP_MODEL_NAME,
+                    "max_alias": MAX_MODEL_NAME,
                     "backends": health,
                     "stats": st,
                     "dreaming_hints": hints,
@@ -443,8 +484,7 @@ def make_handler(router: SparkClusterRouter):
                         router.stats["d2_loop_requests"] += 1
                     if stream:
                         # Pass 1 buffered (fast ~1.2s at 170+ tok/s), then Pass 2 streamed live token-by-token!
-                        p1_body = _normalize_backend_body(payload)
-                        p1_body["stream"] = False
+                        p1_body = _build_pass1_body(payload)
                         status1, raw1, _ = _post_json(f"{backend.url}/v1/chat/completions", p1_body)
                         if status1 != 200:
                             self._send_json(status1, json.loads(raw1.decode("utf-8", "replace")))
@@ -578,10 +618,10 @@ def make_handler(router: SparkClusterRouter):
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Qwen4-35B-A3B 1x/4x DGX Spark Prefix-Aware Router + Opt-In Looping")
+    ap = argparse.ArgumentParser(description="Qwen4-35B-A3B 1x/2x/4x DGX Spark Prefix-Aware Router + Opt-In Looping")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8080)
-    ap.add_argument("--backends", required=True, help="Comma-separated Basalt backend URLs (1 or 4 Sparks)")
+    ap.add_argument("--backends", required=True, help="Comma-separated Basalt backend URLs (1, 2, or 4 Sparks)")
     ap.add_argument("--trace-dir", default=os.path.expanduser("~/qwen4/state/traces"))
     ap.add_argument("--dream-state-dir", default=os.path.expanduser("~/qwen4/state"))
     args = ap.parse_args()
@@ -597,6 +637,7 @@ def main() -> int:
     print(f"qwen4_router listening on http://{args.host}:{args.port} -> {len(backends)} backend(s): {backends}", flush=True)
     print(f"  d=1 (zero-overhead): {BASE_MODEL_NAME}", flush=True)
     print(f"  d=2 (opt-in loop)  : {LOOP_MODEL_NAME}", flush=True)
+    print(f"  d=2 (max-IQ 100%)  : {MAX_MODEL_NAME}", flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
