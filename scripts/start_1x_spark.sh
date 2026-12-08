@@ -8,6 +8,24 @@ ENV_FILE="${SPARK_ENV:-$HOME/qwen4/spark_1x.env}"
 # shellcheck source=/dev/null
 [ -f "$ENV_FILE" ] && source "$ENV_FILE" || source "$SCRIPT_DIR/../configs/spark_1x.env.example"
 
+QWEN4_PACK="${QWEN4_PACK:-nvfp4}"
+if [ -z "${MODEL_PACK:-}" ]; then
+  if [ "$QWEN4_PACK" = "official-q8all" ]; then
+    MODEL_PACK="${Q8ALL_MODEL_PACK:-$HOME/qwen4/models/official-q8all/Qwen4-35B-A3B-Official-Q8All-BF16HC-Spark.basalt}"
+    MAX_CONTEXT="${MAX_CONTEXT:-524288}"
+    MAX_RUNNING="${MAX_RUNNING:-32}"
+  else
+    MODEL_PACK="${NVFP4_MODEL_PACK:-$HOME/qwen4/models/spark-nvfp4-q8ple/Qwen4-35B-A3B-NVFP4-Q8PLE-Spark.basalt}"
+    MAX_CONTEXT="${MAX_CONTEXT:-1048576}"
+    MAX_RUNNING="${MAX_RUNNING:-64}"
+  fi
+fi
+MAX_CONTEXT="${MAX_CONTEXT:-1048576}"
+MAX_RUNNING="${MAX_RUNNING:-64}"
+ANSWER_ROOM="${ANSWER_ROOM:-4096}"
+REASONING_BUDGET_TOKENS="${REASONING_BUDGET_TOKENS:-65536}"
+BACKEND_MODEL="${QWEN4_BACKEND_MODEL:-$(basename "$MODEL_PACK" .basalt)}"
+
 # GB10 clock-latch safety warning (chrony rtcsync check)
 if [ -f /etc/chrony/chrony.conf ] && grep -Eq '^[[:space:]]*rtcsync([[:space:]]|$)' /etc/chrony/chrony.conf; then
   echo "[WARN] /etc/chrony/chrony.conf has active 'rtcsync' — GB10 GPUs can latch at 611MHz/12.5W." >&2
@@ -24,15 +42,16 @@ setsid -f "$BASALT_BIN" serve "$MODEL_PACK" \
   --kv "$KV_DTYPE" --ple-io ram --mmap-experts \
   --drafter dflash2 --vram-reserve-mib "$VRAM_RESERVE_MIB" \
   --prefill "$PREFILL_CHUNK" --vision dynamic \
+  --answer-room "$ANSWER_ROOM" --reasoning-budget-tokens "$REASONING_BUDGET_TOKENS" \
   > "$HOME/qwen4/logs/basalt_1x.log" 2>&1 < /dev/null
 
-for i in $(seq 1 60); do
-  curl -sf "http://127.0.0.1:${WORKER_PORT}/health" >/dev/null && break
+for i in $(seq 1 90); do
+  curl -sf "http://127.0.0.1:${WORKER_PORT}/health" | grep -q '"loaded": true' && break
   sleep 1
 done
 curl -sf "http://127.0.0.1:${WORKER_PORT}/health" >/dev/null
 
-setsid -f "$PYTHON_BIN" "$REPO_DIR/router/qwen4_router.py" \
+QWEN4_BACKEND_MODEL="$BACKEND_MODEL" setsid -f "$PYTHON_BIN" "$REPO_DIR/router/qwen4_router.py" \
   --host "$ROUTER_HOST" --port "$ROUTER_PORT" \
   --backends "http://127.0.0.1:${WORKER_PORT}" \
   --trace-dir "$HOME/qwen4/state/traces" \
@@ -40,7 +59,9 @@ setsid -f "$PYTHON_BIN" "$REPO_DIR/router/qwen4_router.py" \
   > "$HOME/qwen4/logs/router.log" 2>&1 < /dev/null
 
 sleep 1
-echo "1x DGX Spark Qwen4-35B-A3B READY at http://${ROUTER_HOST}:${ROUTER_PORT}"
-echo "  d=1 (fast, zero-overhead)   : qwen4-35b-a3b"
-echo "  d=2 (opt-in loop, 51/51)    : qwen4-35b-a3b-loop"
-echo "  d=2 (max-IQ 102/102 = 100%) : qwen4-35b-a3b-max"
+echo "1x DGX Spark Qwen4-35B-A3B ($QWEN4_PACK) READY at http://${ROUTER_HOST}:${ROUTER_PORT}"
+echo "  d=1 (fast, zero-overhead)     : qwen4-35b-a3b"
+echo "  auto (task-adaptive effort)   : qwen4-35b-a3b-auto"
+echo "  d=2 (opt-in loop, 51/51)      : qwen4-35b-a3b-loop"
+echo "  d=2 (max-IQ 102/102 = 100%)   : qwen4-35b-a3b-max"
+echo "  Best-of-3 parallel consensus  : qwen4-35b-a3b-best3"
