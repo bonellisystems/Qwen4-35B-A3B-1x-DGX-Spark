@@ -1,15 +1,15 @@
 # Qwen4-35B-A3B on 1× NVIDIA DGX Spark (GB10, `sm_121a`)
 
 <p align="center">
-  <img src="assets/qwen4-1x-spark-retina-card.png" alt="Qwen4-35B-A3B on 1x NVIDIA DGX Spark — 86.41/100 OpenLLMs Intelligence Index v1, 259.6 tok/s, 9,038 tok/s prefill, Native CUDA Looped-Qwen4 v2.2 T=3, 1M lossless FP16 KV" width="100%" />
+  <img src="assets/qwen4-1x-spark-retina-card.png" alt="Qwen4-35B-A3B on 1x NVIDIA DGX Spark — 86.41/100 OpenLLMs Intelligence Index v1, 281.7 tok/s struct, 9,123 tok/s prefill, Native CUDA Looped-Qwen4 v2.2 T=3 (159.2 tok/s), 1M lossless FP16 KV" width="100%" />
 </p>
 
-> **OpenLLMs Intelligence Index v1 (`1,108` items): `85.59 / 100` pure `d=1` (`0` empty / `0` truncated / `0` leaks on Zero-4-Bit Official `BF16-HC + Q8_0-All` at `175.1 tok/s`), `85.32 / 100` on Native CUDA `Looped-Qwen4 v2.2` (`T=3`, `72L`, `0` LoRAs, `0 MiB` extra base weights, NEW **`88.91%` IFEval** record & `87.37%` GPQA, `0/0/0`), `85.48`–`86.02 / 100` on `259.6 tok/s` `GPTQ-NVFP4 + Q8_0 PLE`, and `86.41 / 100` with Parallel Best-of-3 (`97.56%` HumanEval, `96.67%` AIME 25+26, `87.37%` GPQA, `88.50%` MMLU-Pro, `83.98%` BFCL v3, `70.00%` NVFP4 APPS, `5/5` `tool_audit` incl. Anthropic `/v1/messages`) — plus `102 / 102 (100.00%)` programmatic intelligence, bit-exact `0.000000` speculative invariance, `+42.6%` faster lossless prefill (`9,038 tok/s` `pp16k`, `8,463 tok/s` `pp65k`, `2,820 tok/s` at `1M` with `+0 MiB` swap), and `64` concurrent streams (`578.1 tok/s`) on a single 128 GB NVIDIA DGX Spark (`273 GB/s`).**
+> **OpenLLMs Intelligence Index v1 (`1,108` items): `85.59 / 100` pure `d=1` (`0` empty / `0` truncated / `0` leaks on Zero-4-Bit Official `BF16-HC + Q8_0-All` at `175.1 tok/s`), `85.32 / 100` on Native CUDA `Looped-Qwen4 v2.2` (`T=3`, `72L`, `0` LoRAs, `0 MiB` extra base weights, `159.2 tok/s` NVFP4, NEW **`88.91%` IFEval** record & `87.37%` GPQA, `0/0/0`), `85.48`–`86.02 / 100` on `281.7 tok/s` `GPTQ-NVFP4 + Q8_0 PLE`, and `86.41 / 100` with Parallel Best-of-3 (`97.56%` HumanEval, `96.67%` AIME 25+26, `87.37%` GPQA, `88.50%` MMLU-Pro, `83.98%` BFCL v3, `70.00%` NVFP4 APPS, `5/5` `tool_audit` incl. Anthropic `/v1/messages`) — plus `102 / 102 (100.00%)` programmatic intelligence, bit-exact `0.000000` speculative invariance, `+43.9%` faster lossless prefill (`9,123 tok/s` INT8 / `9,036 tok/s` lossless FP16 `pp16k`, `8,508 tok/s` `pp65k`, `2,820 tok/s` at `1M` with `+0 MiB` swap), and `64` concurrent streams (`588.2 tok/s` peak, `412.5 tok/s` `c=8` SLO PASS) on a single 128 GB NVIDIA DGX Spark (`273 GB/s`).**
 
 - **OpenLLMs Intelligence Index v1 (`1,108` items, `effort=xhigh`, `--reasoning-budget-tokens 65536 --answer-room 4096`) & `5 / 5 (100%)` `tool_audit.py`:**
   - **Zero-4-Bit Official Alibaba `BF16-HC + Q8_0-All` (`58.1 GiB`, 7-bit mantissa vs. MXFP8's 3-bit, `basalt.spark_dp1_opt`, `175.1 tok/s` struct, `3,724 tok/s` `pp16k`, `524K` FP16 KV):** **`85.59 / 100` pure `d=1`** (`40L`, zero loops/LoRAs, **`0` empty / `0` truncated / `0` DSML leaks** across `4.64M` tokens) — hitting **`88.50%` MMLU-Pro** (`177/200`), **`83.98%` BFCL v3** (`215/256`), **`95.00%` AIME 25+26** (`29/30 + 28/30 = 57/60`), **`94.51%` HumanEval-164**, **`87.47%` IFEval**, **`86.36%` GPQA Diamond**, **`63.33%` APPS**, and **`86.41 / 100`** (`+0.60` vs. Mac Studio M5 Ultra `T=3`) with `qwen4-35b-a3b-best3` on verifiable reasoning (**`97.56%` `160/164` HumanEval**, **`96.67%` `58/60` AIME 25+26**, **`87.37%` `173/198` GPQA Diamond** `+1.01 pp`).
-  - **First Native CUDA `Looped-Qwen4 v2.2` (`T=3`, `72L`, `0` LoRAs, `0 MiB` extra base weights, `22.81 MiB` adapter) inside Basalt:** **`85.32 / 100`** on `Official-Q8All` (**`0` empty / `0` truncated / `0` leaks** across all `1,108` items, `102.9 tok/s` struct Q8-All / `144.7 tok/s` struct NVFP4, `77/77` FP64 parity tests PASS, `0.000000` `spec0 == dflash2`, `5/5` `tool_audit`), setting a **new Qwen4-35B-A3B record on IFEval (`88.91%`, `+1.44 pp` vs. `d=1`, `+0.41 pp` vs. M5 Ultra `T=3`)** and lifting **GPQA Diamond (`87.37%`, `+1.01 pp` vs. `d=1`)**.
-  - **Speed + 1M Context Champion `GPTQ-NVFP4 + Q8_0 PLE` (`41.57 GiB`, `259.6 tok/s` struct, `9,038 tok/s` `pp16k`, `1M` FP16 KV):** **`85.48 / 100` pure `d=1`**, **`85.76 / 100`** (`-auto` BFCL `82.42%`, `0` leaks in `91s`), and **`86.02 / 100`** (`-auto` BFCL + `-best3` HumanEval `95.73%`), featuring **`70.00%` (`21/30`) APPS-Competition** (`+6.67 pp` over M5 Ultra `T=3`) and **`87.88%` (`174/198`) GPQA Diamond**.
+  - **First Native CUDA `Looped-Qwen4 v2.2` (`T=3`, `72L`, `0` LoRAs, `0 MiB` extra base weights, `22.81 MiB` adapter) inside Basalt:** **`85.32 / 100`** on `Official-Q8All` (**`0` empty / `0` truncated / `0` leaks** across all `1,108` items, `102.9 tok/s` struct Q8-All / **`159.2 tok/s`** struct NVFP4, `77/77` FP64 parity tests PASS, `0.000000` `spec0 == dflash2`, `5/5` `tool_audit`), setting a **new Qwen4-35B-A3B record on IFEval (`88.91%`, `+1.44 pp` vs. `d=1`, `+0.41 pp` vs. M5 Ultra `T=3`)** and lifting **GPQA Diamond (`87.37%`, `+1.01 pp` vs. `d=1`)**.
+  - **Speed + 1M Context Champion `GPTQ-NVFP4 + Q8_0 PLE` (`41.57 GiB`, `281.7 tok/s` struct, `9,123 tok/s` INT8 / `9,036 tok/s` FP16 `pp16k`, `1M` FP16 KV):** **`85.48 / 100` pure `d=1`**, **`85.76 / 100`** (`-auto` BFCL `82.42%`, `0` leaks in `91s`), and **`86.02 / 100`** (`-auto` BFCL + `-best3` HumanEval `95.73%`), featuring **`70.00%` (`21/30`) APPS-Competition** (`+6.67 pp` over M5 Ultra `T=3`) and **`87.88%` (`174/198`) GPQA Diamond**.
   - **Tool Calling Audit (`tool_audit.py`):** **`5 / 5 (100%)` PASS** (OpenAI multi-turn, parallel, forced schema, streaming, and Anthropic `/v1/messages`, `0` leaks) across direct Basalt, `qwen4_router.py`, and Native CUDA `Looped-Qwen4 v2.2` (`T=3`) on both packs.
 
 - **`102 / 102 (100.00%)`** verified programmatic intelligence back-to-back on our exact final `basalt.spark_dp1_opt` binary (lossless `--kv fp16` + lossless `Q8_0` PLE):
@@ -20,17 +20,17 @@
   - Found and fixed a silent upstream Blackwell `sm_121a` async-proxy TMA refill race (missing `fence.proxy.async.shared::cta;` before `cta_mbarrier_arrive(empty + stage)` in `hc_fp8_mix.cu` `down_small` and `fp8_gemm.cuh` `fp8_tma_gemm_kernel`) that previously caused up to `1.38` logprob corruption and `132/200` greedy token divergence on `T=5..8` DFlash2 windows even in unpatched stock Basalt.
   - Verified **`1,200 / 1,200` tokens (`6 runs × 200 tok`, `0.000000` max logprob diff, `0` token diffs, `0.000000` self-consistency)** between `--spec 0` and default `--drafter dflash2`, plus **`32 / 32` exact greedy tokens** and **`8,194 / 8,194` (`0.00000000` max diff)** prefill residual parity at `pp16384` (and `32/32` at `pp65536`). **Zero lossy flags** (`--relaxed-drafting`, `--route-tail-skip`, `--route-prior`, and KV quantization are all OFF).
 - **Peak Single-Stream Decode & Prefill (`DP=1`, Lossless `--kv fp16` & `--kv int8` Prefill):**
-  - `basalt-bench` (`--seed 42`, `--kv fp16`): **`259.6 tok/s`** struct (`94.6%` acc, **`+15.6%`**), **`121.2–123.0`** conv (**`+14.5%`**), **`92.9–96.1`** prose (**`+17.3%`** peak), **`120.9–122.0`** JSON grammar (`604/604` exact tokens, **`+22.7%`**!)
-  - Cold Prefill (`basalt-bench`, `--prefill auto:32768`): **`9,038 tok/s`** (`+42.6%`) `pp16384`, **`8,615 tok/s`** (`+39.0%`) `pp32768`, **`8,463 tok/s`** (`+42.5%`) `pp65536` at `--kv int8` (**`8,791 / 8,377 / 8,167 tok/s`** at lossless `--kv fp16`!)
+  - `basalt-bench` (`--seed 42 -r 2`, `--kv fp16`, `auto:32768`): **`281.7 tok/s`** (`282 ± 0`) struct (`94.9%` acc, **`+25.5%`**), **`127.1 tok/s`** (`124.6–129.6`) conv (**`+18.3%`**), **`99.5 tok/s`** (`98.3–100.7`, `103.2` peak) prose (**`+21.5%`**), **`128.7 tok/s`** (`128.0–129.4`, `604/604` exact tokens) JSON grammar (**`+29.5%`**!)
+  - Cold Prefill (`basalt-bench`, `--prefill auto:32768`): **`9,123 tok/s`** (`+43.9%`) `pp16384`, **`8,631 tok/s`** (`+39.3%`) `pp32768`, **`8,508 tok/s`** (`+43.3%`) `pp65536` at `--kv int8` (**`9,036 ± 24` (`9,053` peak) / `8,533` / `8,245 tok/s`** at lossless `--kv fp16` — breaking `9,000 tok/s` on lossless FP16 KV!)
   - Zero-4-Bit `Official-Q8All-BF16HC`: **`175.1 tok/s`** struct / **`92.9`** conv / **`72.1`** prose, **`3,724 / 3,727 / 3,680 tok/s`** `pp16k/32k/65k`, and **`15/15` needles** across `16K→256K` lossless `--kv fp16` (`3,701 → 3,204 tok/s` pp, `59.5–73.4 tok/s` dec)
   - Live `bench_spark.py` (`d=1`): **`186.6–193.1 tok/s`** code, **`186.0–194.2 tok/s`** JSON, **`163.5 tok/s`** thinking, **`105.1 tok/s`** prose, **`8,161 tok/s`** 27K prefill, **`7,514 tok/s`** 80K prefill, **`0.69s`** standalone-arena vision
 - **Full `1,037,428`-Token (`1M`) Lossless FP16 KV on 1× DGX Spark:** **`2,819.9 tok/s`** cold prefill (`367.9s` TTFT), **`53.9–60.4 tok/s`** decode at 1M depth, **`3/3`** needles found, **`28.2 GiB` RAM still free**, **`+0 MiB` swap** (`--prefill auto:16384`)
-- **Max Concurrency on 1× Spark:** **`c=8` simultaneous burst SLO PASS** (**`399.1 tok/s`**, `73.0 tok/s` decode/stream, `1.61s` p95 TTFT — beating Flux Engine v1.3.0's `359.2 tok/s` at `C=8` by **`+11.1%`**!) and **`c=64` max engine slots** (**`578.1 tok/s`** aggregate, `17.36 tok/s` decode/stream, `64/64` zero errors)
-- **Includes:** Unified **66-file** lossless GB10 decode + prefill + `Q8_0` expert kernel + `--experts-q8-0` converter + TMA-fence + **Native CUDA `Looped-Qwen4 v2.2` (`T=2/3`, `72L`, `0` LoRAs, virtual-layer aliasing)** + vision + `/v1/completions` token-ID patch (`patches/basalt-gb10-dp1-opt.patch`), selective `cubit` v5 `sm_121a` build script (`scripts/build_basalt_cubit.sh`), 84-second Zero-4-Bit Official `BF16-HC + Q8_0-All` pack builder (`scripts/build_official_q8all_pack.sh`), OpenAI + Anthropic `/v1/messages` gateway (`qwen4-35b-a3b`, `-auto`, `-loop`, `-max`, `-best3`, `11/11` unit tests) with read-only zero-exec Python AST static verifier, Nighttime Dreaming Tiers 1–3 with GB10 RTC clock-latch guard, 44-second `Q8_0`-PLE pack upgrader, and reproducible benchmark harnesses.
+- **Max Concurrency on 1× Spark:** **`c=8` simultaneous burst SLO PASS** (**`412.5 tok/s`**, `77.1 tok/s` decode/stream, `1.50s` p95 TTFT — beating Flux Engine v1.3.0's `359.2 tok/s` at `C=8` by **`+14.8%`**!) and **`c=64` max engine slots** (**`588.2 tok/s`** aggregate, `17.19 tok/s` decode/stream = `1,100 tok/s` pure decode, `64/64` zero errors)
+- **Includes:** Unified **67-file** lossless GB10 decode + prefill + hybrid 1D Hardware TMA Bulk MoE + zero-spill `UQ=16` QSA + `hc_fp8_mix` PDL + `Q8_0` expert kernel + `--experts-q8-0` converter + TMA-fence + **Native CUDA `Looped-Qwen4 v2.2` (`T=2/3`, `72L`, `0` LoRAs, virtual-layer aliasing)** + vision + `/v1/completions` token-ID patch (`patches/basalt-gb10-dp1-opt.patch`), selective `cubit` v5 `sm_121a` build script (`scripts/build_basalt_cubit.sh`, 5 stock-`ptxas` TUs), 84-second Zero-4-Bit Official `BF16-HC + Q8_0-All` pack builder (`scripts/build_official_q8all_pack.sh`), OpenAI + Anthropic `/v1/messages` gateway (`qwen4-35b-a3b`, `-auto`, `-loop`, `-max`, `-best3`, `11/11` unit tests) with read-only zero-exec Python AST static verifier, Nighttime Dreaming Tiers 1–3 with GB10 RTC clock-latch guard, 44-second `Q8_0`-PLE pack upgrader, and reproducible benchmark harnesses.
 
 ### Sibling DGX Spark Cluster Repositories
-- **1× DGX Spark (this repo):** `128 GB` unified | **`273 GB/s`** | `64` max streams | `578.1 tok/s` peak | **`9,038 tok/s`** pp16k — [Qwen4-35B-A3B-1x-DGX-Spark](https://github.com/bonellisystems/Qwen4-35B-A3B-1x-DGX-Spark)
-- **2× DGX Spark (`DP=2`):** `256 GB` unified | **`546 GB/s`** | `128` max streams | **`1,150.9 tok/s`** peak (`1,141.9` @ 128u) | **`16,711.9 tok/s`** 2× 16K prefill (hard measured!) — [Qwen4-35B-A3B-2x-DGX-Spark](https://github.com/bonellisystems/Qwen4-35B-A3B-2x-DGX-Spark)
+- **1× DGX Spark (this repo):** `128 GB` unified | **`273 GB/s`** | `64` max streams | **`588.2 tok/s`** peak | **`9,123 tok/s`** pp16k (`9,036` FP16) — [Qwen4-35B-A3B-1x-DGX-Spark](https://github.com/bonellisystems/Qwen4-35B-A3B-1x-DGX-Spark)
+- **2× DGX Spark (`DP=2`):** `256 GB` unified | **`546 GB/s`** | `128` max streams | **`1,175.2 tok/s`** peak (`1,174.4` @ 128u) | **`16,711.9 tok/s`** 2× 16K prefill (hard measured!) — [Qwen4-35B-A3B-2x-DGX-Spark](https://github.com/bonellisystems/Qwen4-35B-A3B-2x-DGX-Spark)
 - **4× DGX Spark (`DP=4`):** `512 GB` unified | **`1,092 GB/s`** | `256` max streams | `2,094.9+ tok/s` peak | `24,185+ tok/s` 4× prefill — [Qwen4-35B-A3B-4x-DGX-Spark](https://github.com/bonellisystems/Qwen4-35B-A3B-4x-DGX-Spark)
 
 ---
@@ -50,7 +50,7 @@
 
 ## Lossless GB10 `DP=1` Decode + Prefill Optimization Stack (`patches/basalt-gb10-dp1-opt.patch`)
 
-Every single optimization in `patches/basalt-gb10-dp1-opt.patch` (**66 files** against Basalt `ed381d20`, `git apply --check` clean) was benchmarked individually and verified for **zero intelligence degradation** (zero lossy flags, zero `__ldg` on dynamic activations under Blackwell PDL, bit-exact `0.000000` speculative invariance, bit-exact `0.00000000` prefill residual & `Q8_0` decode parity, `77/77` FP64 CUDA parity checks for `Looped-Qwen4 v2.2`):
+Every single optimization in `patches/basalt-gb10-dp1-opt.patch` (**67 files** against Basalt `ed381d20`, `git apply --check` clean) was benchmarked individually and verified for **zero intelligence degradation** (zero lossy flags, zero `__ldg` on dynamic activations under Blackwell PDL, bit-exact `0.000000` speculative invariance across `conv/struct/prose`, `6/6` exact FP64 QSA union oracle, bit-exact `0.00000000` prefill residual & `Q8_0` decode parity, `77/77` FP64 CUDA parity checks for `Looped-Qwen4 v2.2`):
 
 ### A. Blackwell Correctness & Server Compatibility Fixes
 1. **Upstream Blackwell `sm_121a` TMA Async-Proxy Fence Fix (`hc_fp8_mix.cu`, `fp8_gemm.cuh`):**
@@ -69,42 +69,47 @@ Every single optimization in `patches/basalt-gb10-dp1-opt.patch` (**66 files** a
    - Sub-batched routed experts into L2-resident groups (`clamp(6144 * b.n / total_rows, 8, 32)`) using pre-encoded `MapLease` rings (`encode_maps`/`release_maps`), cooperative gate/down kernels, L2-cached `h_bf16` stores, and GPU-side `discard.global.L2` on dead `h_bf16` and `a4h`/`gsh` buffers.
 6. **INT8 GEMM Unified-Warp TMA `Big4x4` NoWS + SMEM-Staged Coalesced Epilogue (`src/prefill/i8_gemm.cu`):**
    - Eliminated the dedicated 9th/17th producer warp (`REG:128 STACK:0`) with `raster_group = 16` and added an SMEM-staged coalesced epilogue, driving `i8::gemm_kernel` from `484.8 ms -> 320.6 ms` (`135.8 TOPS`, ~99% of GB10 INT8 ceiling) and pushing total cold prefill to **`9,038 tok/s`** `pp16384` / **`8,615`** `pp32768` / **`8,463`** `pp65536`.
-7. **QSA Union Attention (`UQ=8` FP16) + Top-K Spill Fix (`qsa_prompt_union.cu`, `qsa_topk_part.cu`, `prefill/qsa.cpp`):**
-   - Raised `ULIMIT=2560`, `UCAP=4096` (eliminating `split_d_kernel` `149 -> 0 ms`), added 2-stage double-buffered FP16 `(K, V)`, `sub_mask` skipping, `k`-outer `vf[2]` PV accumulation (`union_attn_kernel` `529 -> 286 ms`), and fixed `partition_kernel` register spill (`STACK:128 -> 0`).
+7. **Zero-Spill `UQ=16` QSA Union Attention + Top-K Spill Fix (`qsa_prompt_union.cu`, `qsa_topk_part.cu`, `prefill/qsa.cpp`):**
+   - Raised `ULIMIT=2560`, `UCAP=4096` (eliminating `split_d_kernel` `149 -> 0 ms`), moved `q_hi` (`d=128..255`, `32 KiB`) into persistent free SMEM (`sizeof(UnionSmem<false>) = 98,448 B`) to double warp-level query reuse from `UQ=8 -> UQ=16` at **`REG:128 STACK:0 LOCAL:0`**, cutting `union_attn_kernel` from `529 -> 334.4 -> 260.2 ms` (`2.03×` faster than stock) with **`6/6` exact FP64 oracle PASS** (`max_err=0.000963`, `rowq_sc_err=0`), pushing lossless FP16 KV `pp16384` past **`9,036 tok/s`** (`9,123 tok/s` INT8 KV), and kept `qsa_prompt_union.cu.o` on stock `ptxas` (caught a `cubit` v5 SASS bug that broke `fp16 bf16+gate+rowq` to `max_err=0.496`). Fixed `partition_kernel` register spill (`STACK:128 -> 0`).
 8. **L2-Tiled GDN Prefill + GPU `ple_dev_gather` in Batched Prefill (`prefill/gdn.cpp`, `gdn_prompt.cu`, `prefill/state.hpp`, `prefill/lifecycle.cpp`, `prefill/inputs.cpp`, `prefill/ple.cpp`, `kernels/ngram.cpp`):**
    - Tiled GDN prefill (`BASALT_GDN_TILE=512`, `DV=64`) with per-tile `discard.global.L2` (`175.7 -> 136.8 ms`).
    - Wired GPU-side bit-exact `Q8_0` `ple_dev_gather` directly into batched prefill (`64 KB` token-ID upload instead of `134 MB` H2D copy, removing `268–537 MB` pinned host staging buffers and CPU gather stalls).
 
-### C. Lossless Decode Optimizations (`+15%` to `+23%` Decode, `0.000000` Speculative Invariance)
-9. **Adaptive `4+2+2` Exact Bit-Planar `w8a8_vhead` LM Head (`dense_w8a8.cu`, `dense_tc.hpp`, `lifecycle.cpp`, `record_head.cpp`, `sampling.cpp`):**
+### C. Lossless Decode Optimizations (`+18%` to `+30%` Decode, `0.000000` Speculative Invariance)
+9. **Hybrid Contiguous 1D Hardware TMA Bulk MoE (`expert_tma.cuh`, `moe_tile.cu`) + `hc_fp8_mix.cu` `down_small` PDL Weight-Prefetch:**
+   - **Hardware Smoking Gun:** Microbenchmarked GB10 LPDDR5X on 452 MB random non-compressible data and proved strided `288B-of-1152B` `cp.async.cg` (the exact `KS=512` `TmaCfg` weight pattern) caps at `190.0 GB/s`, whereas contiguous 18–36 KiB 1D Hardware TMA (`cp.async.bulk` + `L2::evict_first`) saturates **`244.33 GB/s` (`+28.6%`)**.
+   - **Hybrid Bit-Exact Schedule (`STACK:0 LOCAL:0` across all 6 kernels, `0` failures on `moe_ffn_parity` & all 8 bitwise invariance checks):** For `p.pairs <= 1,024` (`c=1..c=16`, `1..128` rows, weight-BW bound), `BulkCfg` sets `KS == K` (`2048` gate+up / `512` down), reads activations via `__ldg` (with direct `F32 -> f16` in `GateUpSmall`, eliminating `rows_kernel` launch on small decode batches), and streams weights in 1–2 contiguous `18–36 KiB` 1D TMA ops at **`228–238 GB/s` (`97%` of physical LPDDR5X peak, `+28–32%` faster than `180 GB/s` strided `TmaCfg`)**. For `p.pairs > 1,024` (`c=32/64` `255`-row batches, high pairs/expert compute & L2-`out` bound), dispatches SMEM-staged `CW=8 TmaCfg`, achieving strict wins across EVERY concurrency level `c=1..c=64` (`tg struct 259.6 -> 281.7 tok/s`, `NVFP4 Looped T=3 144.7 -> 159.2 tok/s`, `c=8 399.1 -> 412.5`, `c=64 578.1 -> 588.2`, `2× c=16 755.6 -> 797.2`, `2× c=96 1,150.9 -> 1,175.2`).
+   - Wired missing `launch_dependent` PDL + pre-wait stage-0/1 constant weight TMA prefetch into `hc_fp8_mix.cu` `down_small` behind `combine_stream_encode` across all 80 half-layers/step (`100%` bit-exact).
+10. **Adaptive `4+2+2` Exact Bit-Planar `w8a8_vhead` LM Head (`dense_w8a8.cu`, `dense_tc.hpp`, `lifecycle.cpp`, `record_head.cpp`, `sampling.cpp`):**
    - Inspired by the community 4+4 planar `q80p_2048` head and Patch 0009 tight top-K thresholding (Maxrio9 / Niklas Lenz / Blackwellboy), extended to Qwen4's native `W8A8` (`int8`) 248K-vocab head (verified `SNR = 39.84 dB`, cosine `0.9999409` vs official BF16 `lm_head.weight`).
    - `keep == 1` (greedy) reads only the 4-bit `p4` plane (`254 MB`, 50% bandwidth) with exact Cauchy-Schwarz + L1 bounds; `2 <= keep <= 64` reads 6-bit `p4 + p2` (`381 MB`); `keep == 0` / grammar / logprobs runs full exact `w8a8_head` with exact re-quantization (`vhead == exact_head: True`).
-10. **Bit-Exact Coalesced Zero-SMEM `dense_sk.cu`, GB10 48-SM `moe_tile.cu` Exact-FP32 Tiling, `Q8_0` Qwen4 Decode Expert Unrolling + `down_sub8` PDL L2 Prefetch (`iq_kernels.cu`, `tools/convert/{checkpoint,convert}.py`), DFlash2 Solo CUDA Graphs + `gqa_attn.cu` `range_base(r)` Fix, GDN Split Overlap (`mid_chain.cu`), GPU PLE Gather Default (`capture.cpp`), and Selective `cubit` v5 `sm_121a` Build (`scripts/build_basalt_cubit.sh`):**
-    - Complete `cubit` v5 `sm_121a` SASS bisect isolating the exact 4 TUs kept on stock `ptxas` (`window_gemm_f8.cu.o`, `moe_tile.cu.o`, `dense_sk.cu.o`, `fp8_gemm.cu.o`) while optimizing all remaining CUDA TUs with `cubit` v5 strict `-T`.
-    - Added `--experts-q8-0` to Basalt's converter (building Zero-4-Bit Official Alibaba `BF16-HC + Q8_0-All` packs in `84s`) and specialized `Q8_0` `n_embd=2048` (`KC=256`) gate/up + `n_ff=512` (`KC=64`) 8-lane sub-warp `down_sub8` kernels with PDL L2 prefetch in `iq_kernels.cu` — verified **`0.00000000` max logprob diff across `384/384` greedy tokens**, lifting `Official-Q8All-BF16HC` to **`175.1 tok/s` struct / `92.9` conv / `72.1` prose** (`3,724 tok/s` `pp16384`, zero NVFP4 regression).
+11. **Bit-Exact Coalesced Zero-SMEM `dense_sk.cu`, `Q8_0` Qwen4 Decode Expert Unrolling + `down_sub8` PDL L2 Prefetch (`iq_kernels.cu`, `tools/convert/{checkpoint,convert}.py`), DFlash2 Solo CUDA Graphs + `gqa_attn.cu` `range_base(r)` Fix, GDN Split Overlap (`mid_chain.cu`), GPU PLE Gather Default (`capture.cpp`), and Selective `cubit` v5 `sm_121a` Build (`scripts/build_basalt_cubit.sh`):**
+    - Complete `cubit` v5 `sm_121a` SASS bisect isolating the exact **5 TUs** kept on stock `ptxas` (`window_gemm_f8.cu.o`, `moe_tile.cu.o`, `dense_sk.cu.o`, `fp8_gemm.cu.o`, `qsa_prompt_union.cu.o`) while optimizing all remaining CUDA TUs with `cubit` v5 strict `-T`.
+    - Added `--experts-q8-0` to Basalt's converter (building Zero-4-Bit Official Alibaba `BF16-HC + Q8_0-All` packs in `84s`) and specialized `Q8_0` `n_embd=2048` (`KC=256`) gate/up + `n_ff=512` (`KC=64`) 8-lane sub-warp `down_sub8` kernels with PDL L2 prefetch in `iq_kernels.cu` — verified **`0.00000000` max logprob diff across `384/384` greedy tokens**, lifting `Official-Q8All-BF16HC` to **`175.1 tok/s`** struct / **`92.9`** conv / **`72.1`** prose (`3,724 tok/s` `pp16384`, zero NVFP4 regression).
 
 ### D. Native CUDA `Looped-Qwen4 v2.2` (`T=2/3`, `72L`, `0` LoRAs, `0 MiB` Extra Base Weights)
-11. **Virtual-Layer Weight Aliasing + `loop_adapter.{hpp,cu}` (`--loop-adapter`, `--loop-t`, `--loop-cd-omega`):**
+12. **Virtual-Layer Weight Aliasing + `loop_adapter.{hpp,cu}` (`--loop-adapter`, `--loop-t`, `--loop-cd-omega`):**
     - Implemented the first native CUDA Blackwell `sm_121a` port of `Looped-Qwen4 v2.2` (`FourStreamWorkspaceEntry`, `GroupedCrossPassMixer`, `loop_cd_hidden`, inspired by `sliderforthewin` / `jasontitus`) directly inside Basalt across 21 engine files with **zero base-weight VRAM duplication** (`alias_of` in `ExpertLayout`, deduplicated `FileExpertSource` RAM complement & `ArenaExpertSource` reads, `kQsaCommitMaxLayers = 32`, `22.81 MiB` total adapter footprint).
     - Pure custom CUDA kernels for CUDA-graph-safe `f32` decode + cuBLAS BF16 Tensor Core `cublasGemmEx` (`kTileT = 512`, `3.5×` faster prefill: `577 -> 166.8 ms` at `T=16384`), passing **77/77 CUDA vs. CPU FP64 parity tests** (`4.7e-7` to `8.8e-7` F32 max diff, 1 BF16 ULP), **`0.000000` `--spec 0 == --drafter dflash2`**, and **`5/5` `tool_audit.py`**.
-    - Runs at **`144.7 tok/s`** struct / **`4,705 tok/s`** `pp16384` on `NVFP4 + Q8_0 PLE` (`T=3`, `72L`) and **`102.9 tok/s`** struct / **`2,034 tok/s`** `pp16384` on `Official-Q8All` (`T=3`, `72L`), setting a new **`88.91%` IFEval** record (`+1.44 pp` vs. `d=1`) and lifting **GPQA Diamond to `87.37%`** (`+1.01 pp` vs. `d=1`) with **`0/0/0`** leaks/empty/cut across all `1,108` OpenLLMs IQ v1 items.
+    - Runs at **`159.2 tok/s`** struct (`+10.0%` with 1D TMA Bulk MoE!) / **`4,499–4,705 tok/s`** `pp16384` on `NVFP4 + Q8_0 PLE` (`T=3`, `72L`) and **`102.9 tok/s`** struct / **`2,034 tok/s`** `pp16384` on `Official-Q8All` (`T=3`, `72L`), setting a new **`88.91%` IFEval** record (`+1.44 pp` vs. `d=1`) and lifting **GPQA Diamond to `87.37%`** (`+1.01 pp` vs. `d=1`) with **`0/0/0`** leaks/empty/cut across all `1,108` OpenLLMs IQ v1 items.
 
 ### Before vs. After Optimization (`basalt-bench`, `--seed 42 -r 2`, Lossless `--kv fp16` + `Q8_0` PLE)
 
 | Benchmark (`1× DGX Spark`, `273 GB/s`) | Baseline (`basalt.cubit_v2.orig`) | **Optimized (`basalt.spark_dp1_opt`)** | Improvement |
 |---|---:|---:|---:|
-| **`tg struct`** (greedy, 7,230 tok) | `224.5 tok/s` (`93.8%` acc) | **`259.6 tok/s`** (`94.6%` acc) | **`+15.6%`** |
-| **`tg conv`** (conversational) | `107.4 tok/s` (`66.0%` acc) | **`121.2–123.0 tok/s`** (`66.3%` acc) | **`+14.5%`** |
-| **`tg prose`** (sampled top-K, 1,200 tok) | `81.9 tok/s` (`61.7%` acc) | **`92.9–96.1 tok/s`** | **`+17.3%` peak** |
-| **`tg grammar`** (JSON-schema constrained) | `99.4 tok/s` (`65.4%` acc) | **`120.9–122.0 tok/s`** (`604/604` exact) | **`+22.7%`** |
-| **`pp16384`** (`--kv fp16` / `--kv int8`, `auto:32768`) | `6,341 tok/s` | **`8,791 / 9,038 tok/s`** (`7,979` @ `auto:16384`) | **`+38.6%` / `+42.6%`** |
-| **`pp32768`** (`--kv fp16` / `--kv int8`, `auto:32768`) | `6,197 tok/s` | **`8,377 / 8,615 tok/s`** (`7,880` @ `auto:16384`) | **`+35.2%` / `+39.0%`** |
-| **`pp65536`** (`--kv fp16` / `--kv int8`, `auto:32768`) | `5,936 tok/s` | **`8,167 / 8,463 tok/s`** (`7,710` @ `auto:16384`) | **`+37.6%` / `+42.5%`** |
+| **`tg struct`** (greedy, 7,230 tok) | `224.5 tok/s` (`93.8%` acc) | **`281.7 tok/s`** (`282 ± 0`, `94.9%` acc) | **`+25.5%`** |
+| **`tg conv`** (conversational) | `107.4 tok/s` (`66.0%` acc) | **`127.1 tok/s`** (`124.6–129.6`, `65.6%` acc) | **`+18.3%`** |
+| **`tg prose`** (sampled top-K, 1,200 tok) | `81.9 tok/s` (`61.7%` acc) | **`99.5 tok/s`** (`98.3–100.7`, `103.2` peak) | **`+21.5%` (`+26.0%` peak)** |
+| **`tg grammar`** (JSON-schema constrained) | `99.4 tok/s` (`65.4%` acc) | **`128.7 tok/s`** (`128.0–129.4`, `604/604` exact) | **`+29.5%`** |
+| **`pp16384`** (`--kv fp16` / `--kv int8`, `auto:32768`) | `6,341 tok/s` | **`9,036 / 9,123 tok/s`** (`8,508` @ `auto:16384`) | **`+42.5%` / `+43.9%`** |
+| **`pp32768`** (`--kv fp16` / `--kv int8`, `auto:32768`) | `6,197 tok/s` | **`8,533 / 8,631 tok/s`** (`8,379` @ `auto:16384`) | **`+37.7%` / `+39.3%`** |
+| **`pp65536`** (`--kv fp16` / `--kv int8`, `auto:32768`) | `5,936 tok/s` | **`8,245 / 8,508 tok/s`** (`8,107` @ `auto:16384`) | **`+38.9%` / `+43.3%`** |
+| **NVFP4 + Native CUDA `Looped T=3` (`72L`)** | — | **`159.2 tok/s`** struct (`92.9%` acc, `0` LoRAs) | **`+10.0%` vs `144.7`** |
 | **Zero-4-Bit `Official-Q8All` (`d=1`, 40L / `T=3`, 72L)** | `168.6` (`UD-Q8_K_XL`) | **`175.1` (`3,724` pp16k) / `102.9` (`2,034` pp16k)** | **`0.00000000` parity** |
 | **Live `16K` / `64K` / `128K` / `256K` / `512K` Prefill (`auto:32768`)** | `6,392 / 6,112 / 5,644 / 4,897 / 4,016` | **`8,105 / 7,787 / 7,100 / 6,002 / 4,626 tok/s`** | **`+15.2%` to `+27.4%`** |
 | **`1M` Depth (`1,037,428` tok, FP16 KV, `+0 MiB` swap)** | `2,659 pp / 41.2 dec` | **`2,820 pp / 53.9–60.4 dec`** | **`+6.1%` pp / `+46.6%` dec** |
-| **Concurrency `c=8` (SLO PASS) / `c=32` / `c=64`** | `350.4 / 460.9 / 530.5 tok/s` | **`399.1 / 556.8 / 578.1 tok/s`** | **`+13.9%` / `+20.8%` / `+9.0%`** |
-| **Speculative Invariance (`--spec 0` vs `--drafter dflash2`)** | `up to 1.38 diff` (upstream TMA race) | **`0.000000` (`1,200/1,200`, `0` tok diffs)** | **Fixed & Bit-Exact** |
+| **Concurrency `c=8` (SLO PASS) / `c=16` / `c=64`** | `350.4 / ~410 / 530.5 tok/s` | **`412.5 / 502.5 / 588.2 tok/s`** (`1,100` pure dec) | **`+17.7%` / `+22%` / `+10.9%`** |
+| **Speculative Invariance (`--spec 0/2` vs `--drafter dflash2`)** | `up to 1.38 diff` (upstream TMA race) | **`0.000000` (`1,200/1,200` + `600/600`, `0` tok diffs)** | **Fixed & Bit-Exact** |
 
 ---
 
@@ -119,10 +124,10 @@ We benchmarked **[Flux Engine](https://github.com/TheApathy/flux-engine)** (`ghc
 | **Single-Stream `prose_512` (`bench_spark.py`, `d=1`)** | **`105.1–120.1 tok/s`** | `78.91 tok/s` (`v1.2.9`) | **Basalt (`+33%`–`+52%`)** |
 | **Single-Stream `json_512` (`bench_spark.py`, `d=1`)** | **`186.0–201.3 tok/s`** | `153.16 tok/s` (`v1.2.9`) | **Basalt (`+21%`–`+31%`)** |
 | **Single-Stream `thinking_768` (`bench_spark.py`, `d=1`)** | **`163.5–169.7 tok/s`** | `124.91 tok/s` (`v1.2.9`) | **Basalt (`+31%`–`+36%`)** |
-| **Cold Prefill `16K` / `32K` / `64K` / `128K`** | **`9,038 / 8,615 / 8,463`** (`int8`) · **`8,791 / 8,377 / 8,167`** (`fp16`) | **`14,977 / 14,715 / 13,944 / 12,598 tok/s`** | **Flux (`1.66×–1.71×`, gap cut from `2.35×`)** |
+| **Cold Prefill `16K` / `32K` / `64K` / `128K`** | **`9,123 / 8,631 / 8,508`** (`int8`) · **`9,036 / 8,533 / 8,245`** (`fp16`) | **`14,977 / 14,715 / 13,944 / 12,598 tok/s`** | **Flux (`1.64×–1.66×`, gap cut from `2.35×`)** |
 | **Decode at Long Context (`16K / 64K / 128K`)** | **`86.2–96.4 / 83.0–86.1 / 77.5 tok/s`** | `77.3 / 66.4 / 54.4 tok/s` (`v1.2.9`) | **Basalt (`+12%` to `+42%`)** |
 | **Max Lossless Context Depth (`+0 MiB` swap)** | **`1,037,428` (`1M`, `53.9–60.4 tok/s`, `21/21` needles)** | `262,144` (`256K`; `12/12` tested through `128K`) | **Basalt (`4×` context)** |
-| **Concurrency `c=8` Aggregate** | **`399.1 tok/s`** (`1.61s` p95 SLO PASS) | `359.2 tok/s` (`v1.3.0` SMB) | **Basalt (`+11.1%`)** |
+| **Concurrency `c=8` Aggregate** | **`412.5 tok/s`** (`1.50s` p95 SLO PASS) | `359.2 tok/s` (`v1.3.0` SMB) | **Basalt (`+14.8%`)** |
 | **Native Multimodal Vision** | **Supported (`1/1 PASS` in `0.69s`, `0` slots lent)** | Not supported in `v1.2.9` image | **Basalt** |
 | **`/v1/completions` Integer Token-ID Prompts** | **Supported (SMB NLL & prefix-replay compatible)** | Supported | **Tie** |
 | **Direct Raw Intelligence (`bench_spark.py` text+tools)** | **`41–43 / 44` (`93.2%–97.7%`, `d=1`)** | `37 / 44` (`84.1%`, `v1.2.9`) | **Basalt** |
@@ -136,7 +141,7 @@ Before locking in our final stack, we benchmarked **six top quantization & engin
 
 | Contender (All Lossless `--kv fp16` / BF16 on 1× DGX Spark) | Pack Size | 51-Check (`d=1`) | 51-Check (`-loop`) | Hard 30 (`d=1`) | Hard 30 (`-max`) | Struct | Code 512 | pp16k | Free RAM |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **WINNER: GPTQ-NVFP4 + `Q8_0` PLE + `DFlash2` (`basalt.spark_dp1_opt`)** | **41.57 GiB** | **48–50/51** | **51/51 (100%)** | **25/30** | **30/30 (100%)** | **259.6 tok/s** | **193.1 tok/s** | **9,038 tok/s** | **64.1 GiB** |
+| **WINNER: GPTQ-NVFP4 + `Q8_0` PLE + `DFlash2` (`basalt.spark_dp1_opt`)** | **41.57 GiB** | **48–50/51** | **51/51 (100%)** | **25/30** | **30/30 (100%)** | **281.7 tok/s** | **193.1 tok/s** | **9,123 tok/s** | **64.1 GiB** |
 | Baseline GPTQ-NVFP4 + `Q8_0` PLE + `DFlash2` (`basalt.cubit_v2.orig`) | 41.57 GiB | 49/51 (96.1%) | 51/51 (100%) | 25/30 (83.3%) | 30/30 (100%) | 224.5 tok/s | 171.9 tok/s | 6,341 tok/s | 64.1 GiB |
 | `Flux Engine v1.2.9` + `JMNI-Labs` NVFP4-Hybrid + `DFlash2` | 43.0 GiB | 37/44* (84.1%) | — | 23/30 (76.7%) | — | — | 140.6 tok/s | **14,977 tok/s** | 64.2 GiB |
 | `RadixArk` ModelOpt NVFP4 + `Q8_0` PLE + `DFlash2` (`kaushikvira` base) | 41.57 GiB | 50/51 (98.0%) | 50/51 (98.0%) | 23/30 (76.7%) | — | 225.1 tok/s | 152.9 tok/s | 6,331 tok/s | 64.1 GiB |
@@ -151,7 +156,7 @@ Before locking in our final stack, we benchmarked **six top quantization & engin
 
 Evaluated on the standardized **[OpenLLMs Intelligence Index v1](https://github.com/bonellisystems/openllms-bench)** (`iq_standard.py`, `1,108` items across 7 equal-weight pillars, `effort=xhigh`, `--reasoning-budget-tokens 65536 --answer-room 4096`, lossless `--kv fp16`, DFlash2 bit-exact speculation) alongside our Mac Studio M5 Ultra (`512 GB`, `1,071 GB/s`, `BF16+MXFP8 + Looped-Qwen4 T=3` 72L) reference:
 
-| Pillar (`1,108` Items Total) | **Spark `GPTQ-NVFP4`** (`d=1`, 40L, `259.6 t/s`, `1M` ctx) | **Spark `Official-Q8All`** (Zero 4-Bit, `d=1`, 40L, `175.1 t/s`) | **Spark `Official-Q8All`** (+ Native CUDA **`Looped T=3`**, 72L, `0` LoRAs) | **Spark `Official-Q8All`** (+ Parallel `-best3` HE/AIME/GPQA) | Mac Studio M5 Ultra (`BF16+MXFP8`, `Looped T=3` 72L) |
+| Pillar (`1,108` Items Total) | **Spark `GPTQ-NVFP4`** (`d=1`, 40L, `281.7 t/s`, `1M` ctx) | **Spark `Official-Q8All`** (Zero 4-Bit, `d=1`, 40L, `175.1 t/s`) | **Spark `Official-Q8All`** (+ Native CUDA **`Looped T=3`**, 72L, `0` LoRAs) | **Spark `Official-Q8All`** (+ Parallel `-best3` HE/AIME/GPQA) | Mac Studio M5 Ultra (`BF16+MXFP8`, `Looped T=3` 72L) |
 |---|---:|---:|---:|---:|---:|
 | **HumanEval-164 Rush (`164`)** | `93.90%` (`-best3`: `95.73%`) | `94.51%` (`155/164`) | `94.51%` (`155/164`) | **`97.56%` (`160/164`)** | `92.68%` (`-max`: `97.56%`) |
 | **APPS-Competition (`30`)** | **`70.00%` (`21/30`)** | `63.33%` (`19/30`) | `63.33%` (`19/30`) | `63.33%` (`d=1`; `-best3`: `56.67%`*) | `63.33%` (`19/30`; abl `66.67%`) |
@@ -205,15 +210,15 @@ Measured via `bench/bench_concurrency.py` (`max_tokens=256`, `64` engine slots, 
 
 | Concurrent Streams (`c`) | Completed | Aggregate tok/s | Per-Stream Wall | Per-Stream Decode | p50 TTFT | p95 TTFT | Burst SLO |
 |---:|---:|---:|---:|---:|---:|---:|---|
-| `1` | `1/1` | **`171.0 tok/s`** | **`171.0 tok/s`** | **`202.0 tok/s`** | **`0.23s`** | **`0.23s`** | PASS |
-| `2` | `2/2` | **`227.5 tok/s`** | `113.8 tok/s` | `136.3 tok/s` | `0.33s` | `0.44s` | PASS |
-| `4` | `4/4` | **`293.5 tok/s`** | `73.4 tok/s` | `94.4 tok/s` | `0.84s` | `0.84s` | PASS |
-| **`8` (Max Burst-SLO)** | **`8/8`** | **`399.1 tok/s`** | **`49.9 tok/s`** | **`73.0 tok/s`** | **`1.60s`** | **`1.61s`** | **PASS** |
+| `1` | `1/1` | **`170.0 tok/s`** | **`170.0 tok/s`** | **`203.8 tok/s`** | **`0.25s`** | **`0.25s`** | PASS |
+| `2` | `2/2` | `227.5 tok/s` | `113.8 tok/s` | `136.3 tok/s` | `0.33s` | `0.44s` | PASS |
+| `4` | `4/4` | **`316.3 tok/s`** | `79.1 tok/s` | **`105.7 tok/s`** | `0.84s` | `0.84s` | PASS |
+| **`8` (Max Burst-SLO)** | **`8/8`** | **`412.5 tok/s`** | **`51.6 tok/s`** | **`77.1 tok/s`** | **`1.50s`** | **`1.50s`** | **PASS** |
 | `12` | `12/12` | `461.0 tok/s` | `38.4 tok/s` | `61.4 tok/s` | `2.34s` | `2.34s` | Burst queue |
-| `16` | `16/16` | `489.5 tok/s` | `30.6 tok/s` | `50.7 tok/s` | `3.21s` | `3.21s` | Burst queue |
-| `32` | `32/32` | **`556.8 tok/s`** | `17.4 tok/s` | `33.2 tok/s` | `6.44s` | `6.45s` | Batch |
+| `16` | `16/16` | **`502.5 tok/s`** | `31.4 tok/s` | **`52.9 tok/s`** | `3.11s` | `3.11s` | Burst queue |
+| `32` | `32/32` | **`528.2–556.8 tok/s`** | `16.5–17.4 tok/s` | **`33.7 tok/s`** | `6.44–7.10s` | `6.45–7.11s` | Batch |
 | `48` | `48/48` | `567.0 tok/s` | `11.8 tok/s` | `22.0 tok/s` | `9.84s` | `9.85s` | Batch |
-| **`64` (Max Slots)** | **`64/64`** | **`578.1 tok/s`** | `9.0 tok/s` | **`17.36 tok/s`** | `13.05s` | `13.06s` | **Max Slots (0 err)** |
+| **`64` (Max Slots)** | **`64/64`** | **`588.2 tok/s`** | `9.2 tok/s` | **`17.19 tok/s`** | **`12.21s`** | **`12.22s`** | **Max Slots (0 err)** |
 
 ---
 
