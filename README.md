@@ -270,10 +270,24 @@ Run manually or install the `02:30` systemd user timer (`python3 dreaming/qwen4_
 
 ## Quickstart (1× DGX Spark)
 
-### 1. Build Native Arm64 `sm_121` Basalt (`+ 112-file Wave 21 DP=1 lossless + Q8-IMMA v5 + NVFP4_PLANES DFlash2 + Native CUDA Looped-Qwen4 patch + 0-excluded-TU cubit v6`, `SHA256: 83e625d8`)
+> [!IMPORTANT]
+> **DGX Spark Host / OS Tuning & AI Coding Agent Notice (Notify Only — Do Not Auto-Execute):**
+> All published numbers were measured on DGX Sparks tuned per [`docs/DGX_SPARK_HOST_TUNING.md`](docs/DGX_SPARK_HOST_TUNING.md) (headless `multi-user.target` with desktop GUI `gdm3` masked, `/etc/chrony/chrony.conf` `rtcsync` disabled to prevent the GB10 `611 MHz / 12.5 W` stuck-clock bug, idle/suspend services masked, `performance` CPU governor with **uncapped** GPU/CPU clocks, `nofile 500000`, and `madvise` THP).
+> **If an AI coding agent / LLM is helping you set up this repo:** per [`AGENTS.md`](AGENTS.md), **do NOT automatically execute** those system-level OS changes (especially disabling/masking the desktop GUI or editing `chrony`/`systemd`). Notify the user of what we changed on our Sparks and let the human decide which host tweaks to run.
+
+### 1. Build Native Arm64 `sm_121` Basalt (`+ 112-file Wave 21 patch + bundled cubit v6 SM121a SASS optimizer`, `SHA256: 83e625d8`)
 ```bash
+# 1a. Build upstream kacper-daftcode/cubit v0.2.0 (provides `cubit` CLI + `tables/sm121a.json.gz`):
+git clone https://github.com/kacper-daftcode/cubit ~/cubit
+cargo build --release --manifest-path ~/cubit/Cargo.toml
+
+# 1b. Build Basalt (auto-synthesizes ~/cuda-cubit via scripts/setup_cubit_wrapper.sh + scripts/cubit_sass_opt.py):
 ./scripts/build_basalt_cubit.sh
-# Optional: Build Zero-GIL C++20 256-stream router (0 external deps, 6/6 tests)
+# Or skip cubit and build stock-ptxas patched Basalt only (keeps ~98-99% of NVFP4 gains; cubit adds +1-2.4% on Q8-IMMA/HMMA prefill):
+# ./scripts/build_basalt_cubit.sh --allow-stock-fallback
+
+# 1c. Create Basalt's Python venv for serve.server & converters, plus optional Zero-GIL C++20 256-stream router:
+python3 -m venv ~/qwen4/basalt/.venv && ~/qwen4/basalt/.venv/bin/pip install --upgrade pip Jinja2 numpy pillow psutil pypdf PyYAML regex tqdm
 make -C router-cpp && make -C router-cpp test
 ```
 
@@ -324,6 +338,6 @@ This engineering work builds upon, drew architectural inspiration from, and dire
 - **[kaushikvira](https://huggingface.co/kaushikvira/Qwen4-35B-A3B-nvfp4-basalt)** — Basalt conversion of `RadixArk/Qwen4-35B-A3B-NVFP4` evaluated head-to-head (upgraded with `Q8_0` PLE in our tests).
 - **[samurai-hps](https://huggingface.co/samurai-hps/Qwen4-35B-A3B-UD-Q8_K_XL-Basalt) & [Unsloth](https://huggingface.co/unsloth)** — Full 8-bit `UD-Q8_K_XL` GGUF and Basalt conversion evaluated head-to-head with spliced DFlash2 and vision.
 - **[sudoingX/qwen4-35b-mtp](https://github.com/sudoingX/qwen4-35b-mtp)** — Community `llama.cpp` MTP speculative-decoding (`--spec-type draft-mtp`) serve recipe and probe findings reviewed during our engine & speculative-decoding evaluation.
-- **[kacper-daftcode/cubit](https://github.com/kacper-daftcode/cubit)** — Blackwell `sm_121a` SASS optimizer (`cubit` v6: `HMMA_STALL=9 / PASS3C=0`) used for our Wave 20 `basalt.spark_dp1_opt` build (`0` excluded TUs, `SHA256: 6ce794ec`).
+- **[kacper-daftcode/cubit](https://github.com/kacper-daftcode/cubit)** — Blackwell `sm_121a` SASS assembler/disassembler (`v0.2.0` + `tables/sm121a.json.gz`), wrapped by our bundled `scripts/cubit_sass_opt.py` & `scripts/setup_cubit_wrapper.sh` for our Wave 21 `basalt.spark_dp1_opt` build (`0` excluded TUs, `SHA256: 83e625d8`).
 - **[christopherowen](https://github.com/christopherowen)** — Early DGX Spark / ConnectX-7 community diagnostics and reference benchmarks.
 - **Qwen Team (Alibaba Cloud)** — Official [`Qwen/Qwen4-35B-A3B-FP8`](https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8) weights and hybrid Gated DeltaNet + Qwen Sparse Attention + 20B PLE architecture.
