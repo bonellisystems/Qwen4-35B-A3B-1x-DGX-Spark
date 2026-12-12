@@ -4,9 +4,13 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DEFAULT_REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 ENV_FILE="${SPARK_ENV:-$HOME/qwen4/spark_1x.env}"
 # shellcheck source=/dev/null
 [ -f "$ENV_FILE" ] && source "$ENV_FILE" || source "$SCRIPT_DIR/../configs/spark_1x.env.example"
+REPO_DIR="${REPO_DIR:-$DEFAULT_REPO_DIR}"
+[ -x "${PYTHON_BIN:-}" ] || PYTHON_BIN="$(command -v python3)"
+ROUTER_ENGINE="${ROUTER_ENGINE:-py}"
 
 QWEN4_PACK="${QWEN4_PACK:-nvfp4}"
 if [ -z "${MODEL_PACK:-}" ]; then
@@ -57,12 +61,23 @@ for i in $(seq 1 90); do
 done
 curl -sf "http://127.0.0.1:${WORKER_PORT}/health" >/dev/null
 
-QWEN4_BACKEND_MODEL="$BACKEND_MODEL" setsid -f "$PYTHON_BIN" "$REPO_DIR/router/qwen4_router.py" \
-  --host "$ROUTER_HOST" --port "$ROUTER_PORT" \
-  --backends "http://127.0.0.1:${WORKER_PORT}" \
-  --trace-dir "$HOME/qwen4/state/traces" \
-  --dream-state-dir "$HOME/qwen4/state" \
-  > "$HOME/qwen4/logs/router.log" 2>&1 < /dev/null
+if [ "$ROUTER_ENGINE" = "cpp" ]; then
+  CPP_BIN="$REPO_DIR/router-cpp/qwen4_router_cpp"
+  [ -x "$CPP_BIN" ] || make -C "$REPO_DIR/router-cpp"
+  QWEN4_BACKEND_MODEL="$BACKEND_MODEL" setsid -f "$CPP_BIN" \
+    --host "$ROUTER_HOST" --port "$ROUTER_PORT" \
+    --backends "http://127.0.0.1:${WORKER_PORT}" \
+    --max-per-backend "$MAX_RUNNING" --pool-size 256 \
+    --dream-state-dir "$HOME/qwen4/state" \
+    > "$HOME/qwen4/logs/router.log" 2>&1 < /dev/null
+else
+  QWEN4_BACKEND_MODEL="$BACKEND_MODEL" setsid -f "$PYTHON_BIN" "$REPO_DIR/router/qwen4_router.py" \
+    --host "$ROUTER_HOST" --port "$ROUTER_PORT" \
+    --backends "http://127.0.0.1:${WORKER_PORT}" \
+    --trace-dir "$HOME/qwen4/state/traces" \
+    --dream-state-dir "$HOME/qwen4/state" \
+    > "$HOME/qwen4/logs/router.log" 2>&1 < /dev/null
+fi
 
 sleep 1
 echo "1x DGX Spark Qwen4-35B-A3B ($QWEN4_PACK) READY at http://${ROUTER_HOST}:${ROUTER_PORT}"

@@ -286,20 +286,27 @@ cargo build --release --manifest-path ~/cubit/Cargo.toml
 # Or skip cubit and build stock-ptxas patched Basalt only (keeps ~98-99% of NVFP4 gains; cubit adds +1-2.4% on Q8-IMMA/HMMA prefill):
 # ./scripts/build_basalt_cubit.sh --allow-stock-fallback
 
-# 1c. Create Basalt's Python venv for serve.server & converters, plus optional Zero-GIL C++20 256-stream router:
-python3 -m venv ~/qwen4/basalt/.venv && ~/qwen4/basalt/.venv/bin/pip install --upgrade pip Jinja2 numpy pillow psutil pypdf PyYAML regex tqdm
+# 1c. Create Basalt's Python venv for serve.server, hf download & converters, plus optional Zero-GIL C++20 256-stream router:
+python3 -m venv ~/qwen4/basalt/.venv
+~/qwen4/basalt/.venv/bin/pip install --upgrade pip huggingface_hub safetensors Jinja2 numpy pillow psutil pypdf PyYAML regex tqdm
 make -C router-cpp && make -C router-cpp test
 ```
 
-### 2. Build Your Pack (`NVFP4 + Q8_0 PLE` for `298 tok/s` + `1M` ctx, OR Zero-4-Bit `Official BF16-HC + Q8_0-All`)
+### 2. Download Weights & Build Your Pack (`NVFP4 + Q8_0 PLE` for `304.7 tok/s` + `1M/2M` ctx, OR Zero-4-Bit `Official BF16-HC + Q8_0-All`)
 ```bash
-# Option A (Default): 41.57 GiB GPTQ-NVFP4 + lossless Q8_0 PLE (44s, 298 tok/s, 9,499 int8 / 9,309 fp16 pp16k, 1M FP16 KV)
-python3 scripts/splice_ple_q8.py \
+# Download base checkpoints via Hugging Face CLI (included in ~/qwen4/basalt/.venv/bin/hf):
+~/qwen4/basalt/.venv/bin/hf download jesdga/Qwen4-35B-A3B-Basalt Qwen4-35B-A3B-NVFP4.basalt --local-dir ~/qwen4/models/basalt-jesdga
+~/qwen4/basalt/.venv/bin/hf download Qwen/Qwen4-35B-A3B-FP8 --local-dir ~/qwen4/models/qwen4-fp8
+# Optional (only needed for Option B Official-Q8All):
+~/qwen4/basalt/.venv/bin/hf download RadixArk/Qwen4-35B-A3B-Dflash2 --local-dir ~/qwen4/models/dflash2
+
+# Option A (Default): 41.57 GiB GPTQ-NVFP4 + lossless Q8_0 PLE (44s, 304.7 struct, 9,673 int8 / 9,358 fp16 pp16k, 1M FP16 / 2M INT8 KV)
+~/qwen4/basalt/.venv/bin/python scripts/splice_ple_q8.py \
   --src ~/qwen4/models/basalt-jesdga/Qwen4-35B-A3B-NVFP4.basalt \
   --checkpoint ~/qwen4/models/qwen4-fp8 \
   --out ~/qwen4/models/spark-nvfp4-q8ple/Qwen4-35B-A3B-NVFP4-Q8PLE-Spark.basalt
 
-# Option B (Zero 4-Bit Max Precision): 58.1 GiB Official Alibaba BF16-HC + Q8_0-All + DFlash2 (84s, 194 tok/s, 4,120 pp16k, 524K FP16 KV)
+# Option B (Zero 4-Bit Max Precision): 58.1 GiB Official Alibaba BF16-HC + Q8_0-All + DFlash2 (84s, 5,301 pp16k, 193 struct, 524K FP16 KV)
 ./scripts/build_official_q8all_pack.sh
 ```
 
