@@ -33,7 +33,7 @@
 ### Sibling DGX Spark Cluster Repositories
 - **1× DGX Spark (this repo):** `128 GB` unified | **`273 GB/s`** | `64` max streams | **`1,082.9 tok/s`** (`1,096.1` W19) `c=64` SLO PASS | **`9,499 tok/s`** pp16k (`9,309` FP16) | `64w` Mega `voxel-race` **`1,783.5` pk** — [Qwen4-35B-A3B-1x-DGX-Spark](https://github.com/bonellisystems/Qwen4-35B-A3B-1x-DGX-Spark)
 - **2× DGX Spark (`DP=2`):** `256 GB` unified | **`546 GB/s`** | `128` max streams | **`2,133.0 tok/s`** `c=128` SLO PASS (`1.81s` p95!) | **`16,492.5 tok/s`** 2× 32K prefill (`16,711.9` 16K W18) | `128w` Mega `voxel-race` **`2,755.8` pk (`979.1` avg, `1.97×`)** — [Qwen4-35B-A3B-2x-DGX-Spark](https://github.com/bonellisystems/Qwen4-35B-A3B-2x-DGX-Spark)
-- **4× DGX Spark (`DP=4`):** `512 GB` unified | **`1,092 GB/s`** | `256` max streams | **`4,254.9 tok/s` `c=256` SLO PASS (`1.83s` p95, W19)** | **`32,892.8 tok/s` 4× 32K prefill** (W19) | **`256w` Mega `voxel-race` `5,343.0` pk (`1,836.7` avg, `3.69×`!)** — [Qwen4-35B-A3B-4x-DGX-Spark](https://github.com/bonellisystems/Qwen4-35B-A3B-4x-DGX-Spark)
+- **4× DGX Spark (`DP=4`):** `512 GB` unified | **`1,092 GB/s`** | `256` max streams | **`4,216.8 tok/s` `c=256` SLO PASS (`1.84s` p95; `4,254.9` W19)** | **`32,542.9 tok/s` 4× 32K prefill** (`32,892.8` W19) | **`91.30% (21/23)` `VulcanBench cii-v4`** (`97.88%` KV hit) · **`256w` Mega `voxel-race` `5,343.0` pk (`1,836.7` avg, `3.69×`, W19)** — [Qwen4-35B-A3B-4x-DGX-Spark](https://github.com/bonellisystems/Qwen4-35B-A3B-4x-DGX-Spark)
 
 ---
 
