@@ -275,6 +275,13 @@ Run manually or install the `02:30` systemd user timer (`python3 dreaming/qwen4_
 > All published numbers were measured on DGX Sparks tuned per [`docs/DGX_SPARK_HOST_TUNING.md`](docs/DGX_SPARK_HOST_TUNING.md) (headless `multi-user.target` with desktop GUI `gdm3` masked, `/etc/chrony/chrony.conf` `rtcsync` disabled to prevent the GB10 `611 MHz / 12.5 W` stuck-clock bug, idle/suspend services masked, `performance` CPU governor with **uncapped** GPU/CPU clocks, `nofile 500000`, and `madvise` THP).
 > **If an AI coding agent / LLM is helping you set up this repo:** per [`AGENTS.md`](AGENTS.md), **do NOT automatically execute** those system-level OS changes (especially disabling/masking the desktop GUI or editing `chrony`/`systemd`). Notify the user of what we changed on our Sparks and let the human decide which host tweaks to run.
 
+### 0. Prerequisites (Fresh DGX Spark)
+- **OS & CUDA:** Ubuntu 24.04 DGX OS with NVIDIA Driver `580+` and CUDA Toolkit `13.0` (`/usr/local/cuda/bin/nvcc`).
+- **Build tools:** `sudo apt-get update && sudo apt-get install -y git cmake build-essential python3-venv curl`
+- **Optional Rust/`cargo`** (only needed for the `cubit` v6 SM121a SASS pass, which adds `+1–2.4%` on `Official-Q8All` IMMA/HMMA prefill; `--allow-stock-fallback` skips `cargo`/`cubit` entirely and keeps `~98–99%` of NVFP4 speedups):
+  `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y && source "$HOME/.cargo/env"`
+- **Optional Host OS Tuning:** Review [`docs/DGX_SPARK_HOST_TUNING.md`](docs/DGX_SPARK_HOST_TUNING.md) manually (headless `gdm3` mask, `chrony` `# rtcsync`, uncapped clocks, `nofile 500000`).
+
 ### 1. Build Native Arm64 `sm_121` Basalt (`+ 112-file Wave 21 patch + bundled cubit v6 SM121a SASS optimizer`, `SHA256: 83e625d8`)
 ```bash
 # 1a. Build upstream kacper-daftcode/cubit v0.2.0 (provides `cubit` CLI + `tables/sm121a.json.gz`):
@@ -313,9 +320,10 @@ make -C router-cpp && make -C router-cpp test
 ### 3. Launch 1× DGX Spark (`1M` FP16 KV, `64` Slots, Gateway on `:8080`)
 ```bash
 cp configs/spark_1x.env.example ~/qwen4/spark_1x.env
-./scripts/start_1x_spark.sh                                              # Default: NVFP4 + Q8_0 PLE
+./scripts/start_1x_spark.sh                                              # Default: NVFP4 + Q8_0 PLE (Python router)
+ROUTER_ENGINE=cpp ./scripts/start_1x_spark.sh                            # Same, fronted by Zero-GIL C++20 router
 QWEN4_PACK=official-q8all ./scripts/start_1x_spark.sh                    # Zero-4-Bit Official BF16-HC + Q8_0-All
-QWEN4_PACK=official-q8all QWEN4_LOOP_ADAPTER=~/qwen4/models/looped-qwen4-v22/default_t3/loop_adapter_mlx.safetensors QWEN4_LOOP_T=3 ./scripts/start_1x_spark.sh  # Native CUDA Looped-Qwen4 v2.2 (T=3, 72L, 0 LoRAs)
+QWEN4_PACK=official-q8all QWEN4_LOOP_ADAPTER=~/qwen4/models/looped-qwen4-v22/default_t3/loop_adapter_mlx.safetensors QWEN4_LOOP_T=3 QWEN4_LOOP_CD_OMEGA=0.05 ./scripts/start_1x_spark.sh  # Native CUDA Looped-Qwen4 v2.2 (T=3, 72L, 0 LoRAs)
 ./scripts/stop_1x_spark.sh
 ```
 
