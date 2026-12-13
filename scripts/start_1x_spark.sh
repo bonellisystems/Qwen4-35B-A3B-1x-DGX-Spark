@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Start 1x NVIDIA DGX Spark Qwen4-35B-A3B (Basalt sm_121 + cubit_v2 + Q8_0-PLE + DFlash2)
-# with full 1M lossless FP16 KV, 64 concurrent slots, and OpenAI gateway (d=1, -loop, -max).
+# Start 1x NVIDIA DGX Spark Qwen4-35B-A3B (Basalt sm_121 + cubit v6 + Q8_0-PLE + DFlash2)
+# with full 1M lossless FP16 KV (or 2M INT8 KV), 112 concurrent slots, and OpenAI/Anthropic gateway.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -22,11 +22,13 @@ if [ -z "${MODEL_PACK:-}" ]; then
   else
     MODEL_PACK="${NVFP4_MODEL_PACK:-$HOME/qwen4/models/spark-nvfp4-q8ple/Qwen4-35B-A3B-NVFP4-Q8PLE-Spark.basalt}"
     MAX_CONTEXT="${MAX_CONTEXT:-1048576}"
-    MAX_RUNNING="${MAX_RUNNING:-64}"
+    MAX_RUNNING="${MAX_RUNNING:-112}"
   fi
 fi
 MAX_CONTEXT="${MAX_CONTEXT:-1048576}"
-MAX_RUNNING="${MAX_RUNNING:-64}"
+MAX_RUNNING="${MAX_RUNNING:-112}"
+MAX_PER_BACKEND="${MAX_PER_BACKEND:-96}"
+SPLIT_PE_PIN="${SPLIT_PE_PIN:-1}"
 ANSWER_ROOM="${ANSWER_ROOM:-4096}"
 REASONING_BUDGET_TOKENS="${REASONING_BUDGET_TOKENS:-65536}"
 BACKEND_MODEL="${QWEN4_BACKEND_MODEL:-$(basename "$MODEL_PACK" .basalt)}"
@@ -61,11 +63,17 @@ for i in $(seq 1 90); do
   sleep 1
 done
 curl -sf "http://127.0.0.1:${WORKER_PORT}/health" >/dev/null
+if [ "$SPLIT_PE_PIN" = "1" ] && command -v taskset >/dev/null 2>&1 && [ "$(nproc)" -eq 20 ]; then
+  PY_PID="$(pgrep -f "serve\.server.*${WORKER_PORT}" | head -n1 || true)"
+  ENG_PID="${PY_PID:+$(pgrep -P "$PY_PID" | head -n1 || true)}"
+  [ -n "${ENG_PID:-}" ] && taskset -apc 5-9,15-19 "$ENG_PID" >/dev/null 2>&1 || true
+  [ -n "${PY_PID:-}" ] && taskset -apc 0-4,10-14 "$PY_PID" >/dev/null 2>&1 || true
+fi
 
 if [ "$ROUTER_ENGINE" = "cpp" ]; then
   CPP_BIN="$REPO_DIR/router-cpp/qwen4_router_cpp"
   [ -x "$CPP_BIN" ] || make -C "$REPO_DIR/router-cpp"
-  # Start lightweight Python orchestrator sidecar for multi-pass -auto/-loop/-max/-best3 & opt-in compaction
+  # Start lightweight Python orchestrator sidecar for multi-pass -auto/-loop/-max/-best3/-r5 & opt-in compaction
   QWEN4_BACKEND_MODEL="$BACKEND_MODEL" setsid -f "$PYTHON_BIN" "$REPO_DIR/router/qwen4_router.py" \
     --host 127.0.0.1 --port "$ROUTER_SIDECAR_PORT" \
     --backends "http://127.0.0.1:${WORKER_PORT}" \
@@ -76,9 +84,14 @@ if [ "$ROUTER_ENGINE" = "cpp" ]; then
     --host "$ROUTER_HOST" --port "$ROUTER_PORT" \
     --backends "http://127.0.0.1:${WORKER_PORT}" \
     --fallback-py-url "http://127.0.0.1:${ROUTER_SIDECAR_PORT}" \
-    --max-per-backend "$MAX_RUNNING" --pool-size 256 --workers 6 \
+    --max-per-backend "$MAX_PER_BACKEND" --pool-size 512 --workers 8 \
     --dream-state-dir "$HOME/qwen4/state" \
     > "$HOME/qwen4/logs/router.log" 2>&1 < /dev/null
+  sleep 0.5
+  if [ "$SPLIT_PE_PIN" = "1" ] && command -v taskset >/dev/null 2>&1 && [ "$(nproc)" -eq 20 ]; then
+    RTR_PID="$(pgrep -f "qwen4_router_cpp.*--port ${ROUTER_PORT}" | head -n1 || true)"
+    [ -n "${RTR_PID:-}" ] && taskset -apc 0-4,10-14 "$RTR_PID" >/dev/null 2>&1 || true
+  fi
 else
   QWEN4_BACKEND_MODEL="$BACKEND_MODEL" setsid -f "$PYTHON_BIN" "$REPO_DIR/router/qwen4_router.py" \
     --host "$ROUTER_HOST" --port "$ROUTER_PORT" \
